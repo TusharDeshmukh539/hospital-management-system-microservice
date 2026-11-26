@@ -143,11 +143,14 @@ def list_doctor_appointments(db: Session, user: CurrentUser, day: Optional[date]
 def update_status(db: Session, user: CurrentUser, appointment_id: int, data: AppointmentStatusUpdate):
     """Story 18."""
     doctor = get_my_doctor(user)
+    current_date = date.today()
     appointment = appointment_repo.get_for_doctor(db, appointment_id, doctor["id"])
     if appointment is None:
         raise NotFoundError("Appointment not found")
     if appointment.status != AppointmentStatus.BOOKED.value:
         raise ConflictError(f"Appointment is already {appointment.status}")
+    if current_date < appointment.slot_date:
+        raise ConflictError('Status can be changed only after the appoitment. Sorry.....')
     appointment.status = data.status
     db.commit()
     audit.record(user, "APPOINTMENT_" + data.status, "appointment", appointment.id)
