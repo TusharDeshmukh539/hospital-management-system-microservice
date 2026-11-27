@@ -11,8 +11,8 @@ from shared.enums import Role
 from shared.exceptions import ConflictError, NotFoundError
 
 
+# create account, then profile
 def create_doctor(db: Session, admin: CurrentUser, data: DoctorCreate):
-    """Story 2: the login account is created in the auth service, the profile here."""
     if speciality_repo.get_by_id(db, data.speciality_id) is None:
         raise NotFoundError("Speciality not found")
     if doctor_repo.get_by_registration_no(db, data.registration_no):
@@ -20,14 +20,14 @@ def create_doctor(db: Session, admin: CurrentUser, data: DoctorCreate):
 
     user = call("auth", "POST", "/internal/users", json={
         "email": data.email, "password": data.password, "full_name": data.full_name,
-        "phone": data.phone, "role": Role.DOCTOR.value})  # 409 if the email is taken
+        "phone": data.phone, "role": Role.DOCTOR.value})  # 409 if email exists
     try:
         doctor = doctor_repo.create(
             db, user_id=user["id"], full_name=user["full_name"], speciality_id=data.speciality_id,
             registration_no=data.registration_no, qualification=data.qualification,
             experience_years=data.experience_years, consultation_fee=data.consultation_fee)
         db.commit()
-    except Exception:  # undo the account if the profile could not be saved
+    except Exception:  # undo account on failure
         db.rollback()
         call("auth", "DELETE", f"/internal/users/{user['id']}")
         raise
@@ -42,8 +42,8 @@ def get_my_profile(db: Session, user: CurrentUser):
     return doctor
 
 
+# update own profile
 def update_my_profile(db: Session, user: CurrentUser, data: DoctorUpdate):
-    """Story 6."""
     doctor = get_my_profile(db, user)
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
     if "speciality_id" in changes and speciality_repo.get_by_id(db, changes["speciality_id"]) is None:
@@ -55,21 +55,21 @@ def update_my_profile(db: Session, user: CurrentUser, data: DoctorUpdate):
     return doctor_repo.get_by_id(db, doctor.id)
 
 
+# search doctors with filters
 def search_doctors(db: Session, speciality: Optional[str], name: Optional[str], sort_by: str,
                    order: Optional[str], page: int, size: int) -> dict:
-    """Story 9."""
     return doctor_repo.search(db, speciality, name, sort_by, order, page, size)
 
 
+# hide inactive doctors from non-admins
 def view_doctor(db: Session, user: CurrentUser, doctor_id: int):
-    """One doctor's profile. A deactivated doctor is hidden (404) from everybody except admins."""
     doctor = get_doctor(db, doctor_id)
     if not doctor.is_active and user.role != Role.ADMIN.value:
         raise NotFoundError("Doctor not found")
     return doctor
 
 
-# ---- used by the other services ----
+# used by other services
 
 def get_doctor(db: Session, doctor_id: int):
     doctor = doctor_repo.get_by_id(db, doctor_id)

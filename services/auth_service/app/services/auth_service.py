@@ -13,6 +13,7 @@ from shared.rate_limit import login_limiter
 from shared.security import create_access_token, hash_password, verify_password
 
 
+# create account, then patient profile
 def register_patient(db: Session, data: RegisterRequest):
     if user_repo.get_by_email(db, data.email):
         raise ConflictError("An account with this email already exists")
@@ -20,10 +21,9 @@ def register_patient(db: Session, data: RegisterRequest):
                             data.phone, Role.PATIENT.value)
     db.commit()
     try:
-        #also update the patient data
         call("patient", "POST", "/internal/patients", json={
             "user_id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone})
-    except Exception:  
+    except Exception:  # undo account on failure
         user_repo.delete(db, user)
         db.commit()
         raise
@@ -32,8 +32,8 @@ def register_patient(db: Session, data: RegisterRequest):
     return user
 
 
+# check password, rate limited
 def login(db: Session, email: str, password: str) -> dict:
-    """Story 3. Too many wrong passwords for one email -> 429 for a while (see LOGIN_MAX_ATTEMPTS)."""
     key = email.lower()
     try:
         login_limiter.check(key)
@@ -58,8 +58,8 @@ def login(db: Session, email: str, password: str) -> dict:
     return {"access_token": create_access_token(user.id, user.role), "token_type": "bearer"}
 
 
+# toggle account and doctor visibility
 def _set_active(db: Session, admin: CurrentUser, user_id: int, is_active: bool):
-    """Shared by stories 4 (deactivate) and activate: the doctor service shows/hides doctors in searches."""
     user = get_user(db, user_id)
     user.is_active = is_active
     if user.role == Role.DOCTOR.value:
@@ -75,19 +75,19 @@ def _set_active(db: Session, admin: CurrentUser, user_id: int, is_active: bool):
     return user
 
 
+# block user from logging in
 def deactivate_user(db: Session, admin: CurrentUser, user_id: int):
-    """Story 4."""
     if user_id == admin.id:
         raise ConflictError("You cannot deactivate your own account")
     return _set_active(db, admin, user_id, False)
 
 
+# let user log in again
 def activate_user(db: Session, admin: CurrentUser, user_id: int):
-    """Undo story 4: the account can log in again (and a doctor shows up in searches again)."""
     return _set_active(db, admin, user_id, True)
 
 
-# ---- used by the other services ----
+# used by other services
 
 def get_user(db: Session, user_id: int):
     user = user_repo.get_by_id(db, user_id)

@@ -27,8 +27,8 @@ def create(db: Session, appointment_id: int, **fields) -> Consultation:
     return consultation
 
 
+# patient's list, filtered or sorted
 def list_for_patient(db: Session, patient_id: int, sort_by: str, order: Optional[str], page: int, size: int) -> dict:
-    """The patient's consultations (newest appointment first unless sorted otherwise)."""
     query = (select(Consultation).join(Appointment, Consultation.appointment_id == Appointment.id)
              .where(Appointment.patient_id == patient_id).options(joinedload(Consultation.appointment))
              .order_by(*sort_clauses(SORTABLE, sort_by, order, "appointment_date", "desc")))

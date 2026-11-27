@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from services.auth_service.app.repositories import audit_repo
 
 
+# add audit row, caller commits
 def record(db: Session, user_id: Optional[int], action: str, entity: Optional[str] = None,
            entity_id: Optional[int] = None, detail: Optional[str] = None):
     return audit_repo.add(db, user_id, action, entity, entity_id, detail)

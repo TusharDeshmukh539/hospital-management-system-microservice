@@ -1,4 +1,5 @@
-"""Called by the other services only (the gateway does not route /internal)."""
+# internal routes for other services
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 

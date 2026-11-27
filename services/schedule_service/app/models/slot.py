@@ -13,7 +13,7 @@ class Slot(Base, TimestampMixin):
     __table_args__ = (UniqueConstraint("doctor_id", "slot_date", "start_time"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    doctor_id: Mapped[int] = mapped_column(Integer, index=True)  # doctor id in the doctor service
+    doctor_id: Mapped[int] = mapped_column(Integer, index=True)  # id from doctor service
     slot_date: Mapped[date] = mapped_column(Date)
     start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[time] = mapped_column(Time)

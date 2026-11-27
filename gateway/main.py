@@ -1,3 +1,5 @@
+# api gateway, single entry point
+
 import json
 import re
 from contextlib import asynccontextmanager
@@ -13,7 +15,8 @@ from shared.config import settings
 from shared.exceptions import NotFoundError, ServiceUnavailableError, UnauthorizedError, add_error_handlers
 from shared.security import decode_access_token
 
- 
+
+ # url to owning service
 ROUTES = [
     (r"^/doctors/me/(availability|slots)(/|$)", "schedule"),
     (r"^/doctors/[^/]+/slots$", "schedule"),
@@ -30,6 +33,7 @@ PUBLIC = {("POST", "/auth/register"), ("POST", "/auth/login")}  # no token neede
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     processes = await start_services() if settings.START_SERVICES else {}
+    # avoiding reusing closed connections
     app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=3.0), limits=httpx.Limits(keepalive_expiry=3.0))
     yield 
     await app.state.http.aclose()
@@ -45,7 +49,7 @@ app.add_middleware(CORSMiddleware,
                    allow_headers=["*"])
 add_error_handlers(app)
  
- 
+ # one http call to a service
 async def send(request: Request, service: str, method: str, url: str, headers: dict | None = None,
                body: bytes | None = None) -> httpx.Response:
     #one real HTTP request to a service. If the service is down the client gets a clean 503.
@@ -55,7 +59,8 @@ async def send(request: Request, service: str, method: str, url: str, headers: d
     except httpx.RequestError:
         raise ServiceUnavailableError(f"The {service} service is not reachable")
  
- 
+
+ # validate jwt and active user
 async def authenticate(request: Request) -> dict:
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
@@ -73,13 +78,15 @@ async def authenticate(request: Request) -> dict:
     if not user["is_active"]:
         raise UnauthorizedError("Invalid or expired token")
     return user
- 
+
+# swagger docs for all services
 DOCS = {"auth": "Auth API", "doctor": "Doctor API", "patient": "Patient API", "schedule": "Schedule API",
         "appointment": "Appointment API"}
 HIDDEN_PREFIXES = ("/internal", "/health")  
 BEARER = "BearerAuth"
- 
- 
+
+
+# strip internal parts from schema
 def public_schema(schema: dict, service: str) -> dict:
     schema["paths"] = {p: ops for p, ops in schema.get("paths", {}).items() if not p.startswith(HIDDEN_PREFIXES)}
     schema["servers"] = [{"url": "/"}]  # "Try it out" calls this gateway, never a service port
@@ -153,25 +160,25 @@ def health():
  
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
 async def proxy(request: Request, path: str):
-    # add leading slash so it matches route patterns
+    # leading slash matching route patterns
     path = "/" + path
     # find which service should handle this request
     service = next((name for pattern, name in ROUTES if re.match(pattern, path)), None)
-    # no matching route found
+    # if no matching route found
     if service is None:
         raise NotFoundError("Not found")
     # only selected headers are forwarded
     headers = {}
-    # preserve content type for downstream service
+
     if "content-type" in request.headers:
         headers["content-type"] = request.headers["content-type"]
-    # authenticate all non-public endpoints
+    # authenticating all non-public endpoints
     if (request.method, path.rstrip("/")) not in PUBLIC:
         user = await authenticate(request)
-        # pass trusted user identity to target service
+        # passing trusted user identity to target service
         headers["x-user-id"] = str(user["id"])
         headers["x-user-role"] = user["role"]
-    # preserve query parameters when forwarding request
+
     url = path + (f"?{request.url.query}" if request.url.query else "")
     # forward request to the selected microservice
     response = await send(

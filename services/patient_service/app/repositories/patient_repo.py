@@ -21,8 +21,8 @@ def create(db: Session, user_id: int, full_name: str, email: str, phone: Optiona
     return patient
 
 
+# search with filters
 def search(db: Session, text: Optional[str], sort_by: str, order: Optional[str], page: int, size: int) -> dict:
-    """All patients; `text` matches the name or the email (contains, any case)."""
     query = select(Patient)
     if text:
         like = f"%{text.lower()}%"
