@@ -1,35 +1,33 @@
-# http client for service calls
-
-import httpx
-
-from shared.config import settings
-from shared.exceptions import ERROR_BY_STATUS, ServiceUnavailableError
-
-SERVICE_URLS = {
-    "auth": settings.AUTH_SERVICE_URL,
-    "doctor": settings.DOCTOR_SERVICE_URL,
-    "patient": settings.PATIENT_SERVICE_URL,
-    "schedule": settings.SCHEDULE_SERVICE_URL,
-    "appointment": settings.APPOINTMENT_SERVICE_URL,
-}
-
-# avoid reusing closed connections
-_http = httpx.Client(timeout=httpx.Timeout(10.0, connect=3.0), limits=httpx.Limits(keepalive_expiry=3.0))
-
-
-def internal_headers() -> dict:
-    return {"x-internal-key": settings.INTERNAL_API_KEY}
-
-
-# blocking http call to another service
-def call(service: str, method: str, path: str, json=None, params=None):
-    try:
-        response = _http.request(method, SERVICE_URLS[service] + path, json=json, params=params,
-                                 headers=internal_headers())
-    except httpx.RequestError:  # service unreachable or timed out
-        raise ServiceUnavailableError(f"The {service} service is not reachable")
-    if response.status_code >= 400:
-        detail = response.json().get("detail") if response.content else None
-        raise ERROR_BY_STATUS.get(response.status_code, ServiceUnavailableError)(
-            detail if isinstance(detail, str) else None)
-    return response.json() if response.content else None
+from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
+ 
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+ 
+    # one database per service
+    AUTH_DATABASE_URL: str = ""
+    DOCTOR_DATABASE_URL: str = ""
+    PATIENT_DATABASE_URL: str = ""
+    SCHEDULE_DATABASE_URL: str = ""
+    APPOINTMENT_DATABASE_URL: str = ""
+ 
+    # service addresses
+    AUTH_SERVICE_URL: str = "http://localhost:8001"
+    DOCTOR_SERVICE_URL: str = "http://localhost:8002"
+    PATIENT_SERVICE_URL: str = "http://localhost:8003"
+    SCHEDULE_SERVICE_URL: str = "http://localhost:8004"
+    APPOINTMENT_SERVICE_URL: str = "http://localhost:8005"
+ 
+    JWT_SECRET_KEY: str
+    INTERNAL_API_KEY: str  # service to service secret
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    BCRYPT_ROUNDS: int = 12
+    START_SERVICES: bool = True  # gateway starts all services
+    CORS_ORIGINS: str = "http://localhost:3000"
+    CANCELLATION_CUTOFF_HOURS: int = 2
+    LOGIN_MAX_ATTEMPTS: int = 5  # max failed logins
+    LOGIN_WINDOW_SECONDS: int = 300  # within this window
+ 
+ 
+settings = Settings()

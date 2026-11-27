@@ -82,29 +82,41 @@ async def authenticate(request: Request) -> dict:
 # swagger docs for all services
 DOCS = {"auth": "Auth API", "doctor": "Doctor API", "patient": "Patient API", "schedule": "Schedule API",
         "appointment": "Appointment API"}
-HIDDEN_PREFIXES = ("/internal", "/health")  
+HIDDEN_PREFIXES = ("/internal")  
 BEARER = "BearerAuth"
 
 
 # strip internal parts from schema
 def public_schema(schema: dict, service: str) -> dict:
-    schema["paths"] = {p: ops for p, ops in schema.get("paths", {}).items() if not p.startswith(HIDDEN_PREFIXES)}
-    schema["servers"] = [{"url": "/"}]  # "Try it out" calls this gateway, never a service port
+    schema["paths"] = {
+        p: ops
+        for p, ops in schema.get("paths", {}).items()
+        if not p.startswith(HIDDEN_PREFIXES)
+    }
+    # remove global servers
+    schema.pop("servers", None)
     schema.setdefault("components", {})["securitySchemes"] = {
-        BEARER: {"type": "http", "scheme": "bearer", "bearerFormat": "JWT",
-                 "description": "Paste the access_token returned by POST /auth/login (Auth API)."}}
+        BEARER: {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT",
+            "description": "Paste the access_token returned by POST /auth/login (Auth API).",
+        }
+    }
     for path, operations in schema["paths"].items():
         for method, operation in operations.items():
             if not isinstance(operation, dict):
                 continue
+            # remove operation-level servers
+            operation.pop("servers", None)
+
             if (method.upper(), path.rstrip("/")) in PUBLIC:
-                operation.pop("security", None) #remove security for public apis 
+                operation.pop("security", None)
             else:
                 operation["security"] = [{BEARER: []}]
     schema["info"]["title"] = DOCS[service]
-    schema["info"].pop("description", None) #add JWT Requirement to Protected APIs
+    schema["info"].pop("description", None)
     return schema
- 
  
 SWAGGER_HTML = """<!DOCTYPE html>
 <html>
