@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from services.appointment_service.app.repositories import appointment_repo, consultation_repo
 from services.appointment_service.app.schemas.consultation import ConsultationCreate
 from services.appointment_service.app.services.appointment_service import get_my_doctor, get_my_patient
+from services.appointment_service.app.services.notification_service import notify
 from shared import audit
 from shared.dependencies import CurrentUser
 from shared.enums import AppointmentStatus, Role
@@ -24,6 +25,7 @@ def record_consultation(db: Session, user: CurrentUser, appointment_id: int, dat
     db.commit()
     consultation = consultation_repo.get_by_appointment_id(db, appointment_id)
     audit.record(user, "CONSULTATION_RECORDED", "consultation", consultation.id, f"appointment_id={appointment_id}")
+    notify(appointment, "A consultation has been recorded", f"Diagnosis: {data.diagnosis}\nPrescription: {data.prescription}")
     return consultation
 
 

@@ -50,6 +50,12 @@ def create_patient(db: Session, data: PatientInternalCreate):
     return patient
 
 
+def get_patient(db: Session, patient_id: int):
+    patient = patient_repo.get_by_id(db, patient_id)
+    if patient is None:
+        raise NotFoundError("Patient profile not found")
+    return patient
+
 def get_patient_by_user(db: Session, user_id: int):
     patient = patient_repo.get_by_user_id(db, user_id)
     if patient is None:

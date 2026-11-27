@@ -10,6 +10,10 @@ SORTABLE = {"full_name": [Patient.full_name, Patient.id], "email": [Patient.emai
             "created_at": [Patient.created_at, Patient.id], "id": [Patient.id]}
 
 
+def get_by_id(db: Session, patient_id: int) -> Optional[Patient]:
+    return db.get(Patient, patient_id)
+
+
 def get_by_user_id(db: Session, user_id: int) -> Optional[Patient]:
     return db.scalar(select(Patient).where(Patient.user_id == user_id))
 
