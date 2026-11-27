@@ -14,16 +14,16 @@ from shared.security import create_access_token, hash_password, verify_password
 
 
 def register_patient(db: Session, data: RegisterRequest):
-    """Story 1: create the login account here, the patient profile in the patient service."""
     if user_repo.get_by_email(db, data.email):
         raise ConflictError("An account with this email already exists")
     user = user_repo.create(db, data.email, hash_password(data.password), data.full_name,
                             data.phone, Role.PATIENT.value)
     db.commit()
     try:
+        #also update the patient data
         call("patient", "POST", "/internal/patients", json={
             "user_id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone})
-    except Exception:  # the two databases cannot share a transaction, so undo the account
+    except Exception:  
         user_repo.delete(db, user)
         db.commit()
         raise

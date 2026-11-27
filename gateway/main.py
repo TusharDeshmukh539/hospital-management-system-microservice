@@ -13,7 +13,6 @@ from shared.config import settings
 from shared.exceptions import NotFoundError, ServiceUnavailableError, UnauthorizedError, add_error_handlers
 from shared.security import decode_access_token
  
-# URL -> owning service (first match wins). /internal/... is deliberately not listed.
 ROUTES = [
     (r"^/doctors/me/(availability|slots)(/|$)", "schedule"),
     (r"^/doctors/[^/]+/slots$", "schedule"),
@@ -30,24 +29,25 @@ PUBLIC = {("POST", "/auth/register"), ("POST", "/auth/login")}  # no token neede
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     processes = await start_services() if settings.START_SERVICES else {}
-    # keepalive_expiry is shorter than uvicorn's 5 s keep-alive, so we never reuse a connection the service just closed
-    app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=3.0),
-                                       limits=httpx.Limits(keepalive_expiry=3.0))
-    yield
+    app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=3.0), limits=httpx.Limits(keepalive_expiry=3.0))
+    yield 
     await app.state.http.aclose()
     stop_services(processes)
  
  
 app = FastAPI(title="Hospital Appointment Management API (gateway)", version="1.0.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)  # the one Swagger page is served below at /docs
-app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.CORS_ORIGINS.split(",")],
-                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, 
+                   allow_origins=[o.strip() for o in settings.CORS_ORIGINS.split(",")],
+                   allow_credentials=True, 
+                   allow_methods=["*"], 
+                   allow_headers=["*"])
 add_error_handlers(app)
  
  
 async def send(request: Request, service: str, method: str, url: str, headers: dict | None = None,
                body: bytes | None = None) -> httpx.Response:
-    """One real HTTP request to a service. If the service is down the client gets a clean 503."""
+    #one real HTTP request to a service. If the service is down the client gets a clean 503.
     try:
         return await request.app.state.http.request(method, SERVICE_URLS[service] + url,
                                                     headers={**(headers or {}), **internal_headers()}, content=body)
@@ -56,7 +56,6 @@ async def send(request: Request, service: str, method: str, url: str, headers: d
  
  
 async def authenticate(request: Request) -> dict:
-    """Valid JWT + account still active in the auth service -> {"id": ..., "role": ...}."""
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise UnauthorizedError()
@@ -74,17 +73,13 @@ async def authenticate(request: Request) -> dict:
         raise UnauthorizedError("Invalid or expired token")
     return user
  
- 
-# ---------------------------------------------------------------- Swagger (one page, one dropdown, one token)
 DOCS = {"auth": "Auth API", "doctor": "Doctor API", "patient": "Patient API", "schedule": "Schedule API",
         "appointment": "Appointment API"}
-HIDDEN_PREFIXES = ("/internal", "/health")  # service-to-service / ops endpoints: never shown to users
+HIDDEN_PREFIXES = ("/internal", "/health")  
 BEARER = "BearerAuth"
  
  
 def public_schema(schema: dict, service: str) -> dict:
-    """A service's OpenAPI document as users should see it: no /internal or /health endpoints, no internal-key or
-    identity headers, and a single security scheme: the JWT access token (HTTP Bearer)."""
     schema["paths"] = {p: ops for p, ops in schema.get("paths", {}).items() if not p.startswith(HIDDEN_PREFIXES)}
     schema["servers"] = [{"url": "/"}]  # "Try it out" calls this gateway, never a service port
     schema.setdefault("components", {})["securitySchemes"] = {
@@ -95,15 +90,14 @@ def public_schema(schema: dict, service: str) -> dict:
             if not isinstance(operation, dict):
                 continue
             if (method.upper(), path.rstrip("/")) in PUBLIC:
-                operation.pop("security", None)
+                operation.pop("security", None) #remove security for public apis 
             else:
                 operation["security"] = [{BEARER: []}]
     schema["info"]["title"] = DOCS[service]
-    schema["info"].pop("description", None)
+    schema["info"].pop("description", None) #add JWT Requirement to Protected APIs
     return schema
  
  
-# StandaloneLayout + the standalone preset are what give the "Select a definition" dropdown
 SWAGGER_HTML = """<!DOCTYPE html>
 <html>
 <head>
@@ -122,7 +116,6 @@ window.ui = SwaggerUIBundle({
   "urls.primaryName": __PRIMARY__,
   dom_id: "#swagger-ui",
   deepLinking: true,
-  persistAuthorization: true,
   displayRequestDuration: true,
   presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
   plugins: [SwaggerUIBundle.plugins.DownloadUrl],
@@ -159,19 +152,38 @@ def health():
  
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
 async def proxy(request: Request, path: str):
+    # add leading slash so it matches route patterns
     path = "/" + path
+    # find which service should handle this request
     service = next((name for pattern, name in ROUTES if re.match(pattern, path)), None)
+    # no matching route found
     if service is None:
         raise NotFoundError("Not found")
- 
-    headers = {}  # only these headers are forwarded, so clients cannot fake the identity ones
+    # only selected headers are forwarded
+    headers = {}
+    # preserve content type for downstream service
     if "content-type" in request.headers:
         headers["content-type"] = request.headers["content-type"]
+    # authenticate all non-public endpoints
     if (request.method, path.rstrip("/")) not in PUBLIC:
         user = await authenticate(request)
-        headers["x-user-id"], headers["x-user-role"] = str(user["id"]), user["role"]
- 
+        # pass trusted user identity to target service
+        headers["x-user-id"] = str(user["id"])
+        headers["x-user-role"] = user["role"]
+    # preserve query parameters when forwarding request
     url = path + (f"?{request.url.query}" if request.url.query else "")
-    response = await send(request, service, request.method, url, headers, await request.body())
-    return Response(response.content, status_code=response.status_code,
-                    media_type=response.headers.get("content-type"))
+    # forward request to the selected microservice
+    response = await send(
+        request,
+        service,
+        request.method,
+        url,
+        headers,
+        await request.body(),
+    )
+    # return service response back to client unchanged
+    return Response(
+        response.content,
+        status_code=response.status_code,
+        media_type=response.headers.get("content-type"),
+    )

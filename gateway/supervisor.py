@@ -1,10 +1,3 @@
-"""Starts the five microservices when the gateway starts, so `uvicorn gateway.main:app` is all you need to run.
-
-Every service still runs as its own uvicorn process on its own port and the gateway still reaches it over HTTP.
-Nothing from services/ is imported here (only module names as text), and a service that is already running on its
-port (for example started in its own terminal or container) is reused instead of started a second time.
-Set START_SERVICES=false when you run the services yourself.
-"""
 import asyncio
 import logging
 import subprocess
@@ -48,7 +41,6 @@ def stop_services(processes: dict) -> None:
 
 
 async def start_services() -> dict:
-    """Start every service that is not already running; return the processes we started."""
     processes: dict = {}
     async with httpx.AsyncClient() as http:
         for name, target in APPS.items():

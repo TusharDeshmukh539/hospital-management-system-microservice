@@ -7,7 +7,6 @@ from services.auth_service.app.repositories import audit_repo
 
 def record(db: Session, user_id: Optional[int], action: str, entity: Optional[str] = None,
            entity_id: Optional[int] = None, detail: Optional[str] = None):
-    """Add an audit row to the current transaction (the caller commits)."""
     return audit_repo.add(db, user_id, action, entity, entity_id, detail)
 
 
