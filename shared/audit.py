@@ -1,9 +1,5 @@
-"""Audit trail: who did what, and when.
+# audit trail helpers
 
-The rows live in the auth service (table `audit_logs`). Every other service calls `record(...)` after an
-action succeeded; it is best effort, so a problem with the audit trail never breaks the real action.
-(The auth service writes its own rows straight through its repository.)
-"""
 import logging
 from typing import Optional
 

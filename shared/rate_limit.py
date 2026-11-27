@@ -1,8 +1,5 @@
-"""A tiny in-memory rate limiter (used for failed logins).
+# in-memory login rate limiter
 
-It lives in the memory of this one process, which fits the single-uvicorn setup. If you ever run several
-workers, move the counters to Redis.
-"""
 import time
 from typing import Optional
 from collections import deque
@@ -26,11 +23,11 @@ class RateLimiter:
         while hits and hits[0] <= time.monotonic() - self.window:
             hits.popleft()
         if not hits:
-            del self._hits[key]  # keeps the dict from growing forever
+            del self._hits[key]  # drop expired entries
         return hits
 
+    # raise 429 when limit reached
     def check(self, key: str) -> None:
-        """Raise 429 if `key` already used up its attempts."""
         with self._lock:
             hits = self._recent(key)
             if len(hits) >= self.max_attempts:
@@ -42,8 +39,8 @@ class RateLimiter:
             self._recent(key)
             self._hits.setdefault(key, deque()).append(time.monotonic())
 
+    # clear one key or all
     def reset(self, key: Optional[str] = None) -> None:
-        """Forget one key (after a successful login) or everything."""
         with self._lock:
             if key is None:
                 self._hits.clear()

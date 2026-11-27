@@ -50,8 +50,6 @@ ERROR_BY_STATUS = {400: BadRequestError, 401: UnauthorizedError, 403: ForbiddenE
 
 
 def add_error_handlers(app: FastAPI) -> None:
-    """Every service and the gateway answer errors as {"detail": "..."}."""
-
     @app.exception_handler(AppError)
     async def app_error(request: Request, exc: AppError):
         headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else None

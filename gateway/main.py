@@ -153,7 +153,6 @@ def health():
  
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
 async def proxy(request: Request, path: str):
-    # add leading slash so it matches route patterns
     path = "/" + path
     # find which service should handle this request
     service = next((name for pattern, name in ROUTES if re.match(pattern, path)), None)

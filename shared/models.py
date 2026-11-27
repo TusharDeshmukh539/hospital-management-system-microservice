@@ -1,4 +1,4 @@
-"""Columns every table shares. Add `TimestampMixin` to a model to get created_at / updated_at."""
+# shared timestamp columns
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime

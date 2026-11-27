@@ -1,13 +1,5 @@
-"""Who is calling a service?
+# caller identity and role checks
 
-* The gateway checks the JWT and forwards the result in `x-user-id` / `x-user-role`.
-* Every service endpoint (public ones and /internal/*) also requires the secret `x-internal-key`, because the
-  services listen on their own ports: only the gateway and the other services know the key, so nobody else
-  can reach a service directly or fake the two identity headers.
-
-These headers are read straight from the request, so they are NOT part of any OpenAPI schema: the Swagger page
-at the gateway (/docs) only ever asks for one thing, the JWT access token (HTTP Bearer).
-"""
 import hmac
 from dataclasses import dataclass
 
@@ -23,8 +15,8 @@ class CurrentUser:
     role: str
 
 
+# only callers with internal key
 def require_internal_key(request: Request) -> None:
-    """Put on every router of a service: only callers that know INTERNAL_API_KEY get in."""
     key = request.headers.get("x-internal-key", "")
     if not key or not hmac.compare_digest(key.encode(), settings.INTERNAL_API_KEY.encode()):
         raise ForbiddenError("Invalid internal key")

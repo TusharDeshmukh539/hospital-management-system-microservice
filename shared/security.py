@@ -17,8 +17,8 @@ def verify_password(password: str, password_hash: str) -> bool:
     return pwd_context.verify(password, password_hash)
 
 
+# require letters and digits
 def check_password_strength(password: str) -> str:
-    """Used by the register and create-doctor schemas: letters and digits required."""
     if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
         raise ValueError("password must contain at least one letter and one digit")
     return password

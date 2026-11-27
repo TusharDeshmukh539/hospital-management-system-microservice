@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 T = TypeVar("T")
 
-SortOrder = Literal["asc", "desc"]  # the `order` query parameter
+SortOrder = Literal["asc", "desc"]  # sort order query parameter
 
 
 class Page(BaseModel, Generic[T]):
@@ -21,13 +21,9 @@ def paginate(db, query, page: int, size: int) -> dict:
     return {"items": items, "total": total, "page": page, "size": size}
 
 
+# order by clauses from sort params
 def sort_clauses(columns: dict, sort_by: Optional[str], order: Optional[SortOrder],
                  default_sort: str, default_order: SortOrder = "asc") -> list:
-    """ORDER BY for the `sort_by` / `order` query parameters.
-
-    `columns` maps each allowed sort name to the column(s) to sort by (extra columns are tie-breakers),
-    so a client can only sort by what the endpoint allows.
-    """
     wanted = columns[sort_by if sort_by in columns else default_sort]
     wanted = wanted if isinstance(wanted, (list, tuple)) else [wanted]
     descending = (order or default_order) == "desc"
