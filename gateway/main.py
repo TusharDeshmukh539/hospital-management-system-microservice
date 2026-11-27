@@ -12,6 +12,7 @@ from shared.client import SERVICE_URLS, internal_headers
 from shared.config import settings
 from shared.exceptions import NotFoundError, ServiceUnavailableError, UnauthorizedError, add_error_handlers
 from shared.security import decode_access_token
+
  
 ROUTES = [
     (r"^/doctors/me/(availability|slots)(/|$)", "schedule"),

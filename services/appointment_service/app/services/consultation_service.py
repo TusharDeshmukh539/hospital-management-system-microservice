@@ -7,6 +7,7 @@ from shared import audit
 from shared.dependencies import CurrentUser
 from shared.enums import AppointmentStatus, Role
 from shared.exceptions import ConflictError, NotFoundError
+from datetime import date
 
 
 def record_consultation(db: Session, user: CurrentUser, appointment_id: int, data: ConsultationCreate):
@@ -19,6 +20,8 @@ def record_consultation(db: Session, user: CurrentUser, appointment_id: int, dat
         raise ConflictError("A consultation can only be recorded for a COMPLETED appointment")
     if consultation_repo.get_by_appointment_id(db, appointment_id):
         raise ConflictError("A consultation has already been recorded for this appointment")
+    if data.follow_up_date > appointment.slot_date:
+        raise ConflictError("Follow-up date must be after the appoitment date")
     consultation_repo.create(db, appointment_id, diagnosis=data.diagnosis, prescription=data.prescription,
                              notes=data.notes, follow_up_date=data.follow_up_date)
     db.commit()
