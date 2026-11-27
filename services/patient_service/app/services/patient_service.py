@@ -8,16 +8,16 @@ from shared.dependencies import CurrentUser
 from shared.exceptions import ConflictError, NotFoundError
 
 
+# own profile
 def get_my_profile(db: Session, user: CurrentUser):
-    """Story 11."""
     patient = patient_repo.get_by_user_id(db, user.id)
     if patient is None:
         raise NotFoundError("Patient profile not found")
     return patient
 
 
+# update own profile
 def update_my_profile(db: Session, user: CurrentUser, data: PatientUpdate):
-    """Story 12. Name and phone belong to the account, so the auth service is updated too."""
     patient = get_my_profile(db, user)
     changes = data.model_dump(exclude_unset=True)
     for field, value in changes.items():
@@ -35,12 +35,12 @@ def update_my_profile(db: Session, user: CurrentUser, data: PatientUpdate):
     return patient
 
 
+# admin patient list
 def list_patients(db: Session, text, sort_by: str, order, page: int, size: int) -> dict:
-    """Admin patient list."""
     return patient_repo.search(db, text, sort_by, order, page, size)
 
 
-# ---- used by the other services ----
+# used by other services
 
 def create_patient(db: Session, data: PatientInternalCreate):
     if patient_repo.get_by_user_id(db, data.user_id):

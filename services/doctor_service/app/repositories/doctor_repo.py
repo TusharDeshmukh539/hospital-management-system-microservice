@@ -31,9 +31,9 @@ def create(db: Session, **fields) -> Doctor:
     return doctor
 
 
+# search with filters
 def search(db: Session, speciality: Optional[str], name: Optional[str], sort_by: str, order: Optional[str],
            page: int, size: int) -> dict:
-    """Active doctors, filtered by speciality name and/or doctor name (contains, any case)."""
     query = (select(Doctor).join(Speciality, Doctor.speciality_id == Speciality.id)
              .where(Doctor.is_active.is_(True)).options(joinedload(Doctor.speciality)))
     if speciality:

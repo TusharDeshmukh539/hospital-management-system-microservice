@@ -40,6 +40,7 @@ def stop_services(processes: dict) -> None:
         log.info("%s service stopped", name)
 
 
+# start services not yet running
 async def start_services() -> dict:
     processes: dict = {}
     async with httpx.AsyncClient() as http:

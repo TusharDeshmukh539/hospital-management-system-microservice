@@ -12,6 +12,7 @@ def _zero_counts() -> dict:
     return {status.value: 0 for status in AppointmentStatus}
 
 
+# counts per status and doctor
 def appointment_report(db: Session, from_date: Optional[date], to_date: Optional[date]) -> dict:
     """Admin report: appointments per status, in total and per doctor (by slot date, range optional)."""
     if from_date and to_date and to_date < from_date:

@@ -1,8 +1,5 @@
-"""Auth service: accounts, login, (de)activation and the audit trail. Database: AUTH_DATABASE_URL (tables: users, audit_logs).
+# auth service app
 
-Runs on its own port (default 8001):  uvicorn services.auth_service.main:app --port 8001
-Docs: served by the gateway (http://localhost:8000/docs), not by the service itself.
-"""
 from fastapi import Depends, FastAPI
 
 from services.auth_service.app import models  # noqa: F401
@@ -11,10 +8,10 @@ from shared.dependencies import require_internal_key
 from shared.exceptions import add_error_handlers
 
 app = FastAPI(title="Auth service", version="1.0.0",
-              docs_url=None, redoc_url=None)  # docs are served by the gateway at /docs
+              docs_url=None, redoc_url=None)  # docs served by gateway only
 add_error_handlers(app)
 
-# every endpoint, public and /internal, only answers callers that know INTERNAL_API_KEY
+# all endpoints need internal key
 secured = [Depends(require_internal_key)]
 app.include_router(auth.router, dependencies=secured)
 app.include_router(users.router, dependencies=secured)

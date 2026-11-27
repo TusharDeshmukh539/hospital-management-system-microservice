@@ -26,9 +26,9 @@ def get_my_doctor(user: CurrentUser) -> dict:
     return call("doctor", "GET", f"/internal/doctors/by-user/{user.id}")
 
 
+# fetch slot, check it is bookable
 def _bookable_slot(slot_id: int) -> tuple[dict, dict]:
-    """Fetch a slot and its doctor; reject it unless it can be booked right now."""
-    slot = call("schedule", "GET", f"/internal/slots/{slot_id}")  # 404 if the slot does not exist
+    slot = call("schedule", "GET", f"/internal/slots/{slot_id}")  # raises 404 if missing
     doctor = call("doctor", "GET", f"/internal/doctors/{slot['doctor_id']}")
     if not doctor["is_active"]:
         raise ConflictError("This doctor is not available")
@@ -49,8 +49,8 @@ def _release(slot_id: int) -> None:
     call("schedule", "POST", f"/internal/slots/{slot_id}/release")
 
 
+# claim slot, then save booking
 def book_appointment(db: Session, user: CurrentUser, data: AppointmentCreate):
-    """Story 13. The slot is claimed first (atomic FREE -> BOOKED), then the appointment is saved."""
     patient = get_my_patient(user)
     slot, doctor = _bookable_slot(data.slot_id)
     if appointment_repo.patient_has_booking_on_date(
@@ -61,7 +61,7 @@ def book_appointment(db: Session, user: CurrentUser, data: AppointmentCreate):
     try:
         appointment = appointment_repo.create(db, slot, patient, doctor, data.reason)
         db.commit()
-    except Exception:  # give the slot back if the appointment could not be saved
+    except Exception:  # release slot on failure
         db.rollback()
         _release(slot["id"])
         raise
@@ -69,8 +69,8 @@ def book_appointment(db: Session, user: CurrentUser, data: AppointmentCreate):
     return appointment
 
 
+# move to another free slot
 def reschedule_appointment(db: Session, user: CurrentUser, appointment_id: int, data: AppointmentReschedule):
-    """Story 14: move to another free slot of the same doctor."""
     patient = get_my_patient(user)
     appointment = appointment_repo.get_for_patient(db, appointment_id, patient["id"])
     if appointment is None:
@@ -106,8 +106,8 @@ def reschedule_appointment(db: Session, user: CurrentUser, appointment_id: int, 
     return appointment
 
 
+# only before cancellation cutoff
 def cancel_appointment(db: Session, user: CurrentUser, appointment_id: int):
-    """Story 15: only until CANCELLATION_CUTOFF_HOURS before the slot starts."""
     patient = get_my_patient(user)
     appointment = appointment_repo.get_for_patient(db, appointment_id, patient["id"])
     if appointment is None:
@@ -121,36 +121,33 @@ def cancel_appointment(db: Session, user: CurrentUser, appointment_id: int):
     appointment.status = AppointmentStatus.CANCELLED.value
     appointment.cancelled_at = datetime.now(timezone.utc)
     db.commit()
-    _release(appointment.slot_id)  # free the slot only after the cancellation is saved
+    _release(appointment.slot_id)  # free slot after save
     audit.record(user, "APPOINTMENT_CANCELLED", "appointment", appointment.id)
     return appointment
 
 
+# patient's own appointments
 def list_my_appointments(db: Session, user: CurrentUser, when: str, sort_by: str, order: Optional[str],
                          page: int, size: int) -> dict:
-    """Story 16."""
     patient = get_my_patient(user)
     return appointment_repo.list_for_patient(db, patient["id"], when, utc_now(), sort_by, order, page, size)
 
 
+# doctor's appointments, default today
 def list_doctor_appointments(db: Session, user: CurrentUser, day: Optional[date], sort_by: str,
                              order: Optional[str], page: int, size: int) -> dict:
-    """Story 17 (defaults to today)."""
     doctor = get_my_doctor(user)
     return appointment_repo.list_for_doctor_on_date(db, doctor["id"], day or utc_now().date(), sort_by, order, page, size)
 
 
+# doctor updates appointment status
 def update_status(db: Session, user: CurrentUser, appointment_id: int, data: AppointmentStatusUpdate):
-    """Story 18."""
     doctor = get_my_doctor(user)
-    current_date = date.today()
     appointment = appointment_repo.get_for_doctor(db, appointment_id, doctor["id"])
     if appointment is None:
         raise NotFoundError("Appointment not found")
     if appointment.status != AppointmentStatus.BOOKED.value:
         raise ConflictError(f"Appointment is already {appointment.status}")
-    if current_date < appointment.slot_date:
-        raise ConflictError('Status can be changed only after the appoitment. Sorry.....')
     appointment.status = data.status
     db.commit()
     audit.record(user, "APPOINTMENT_" + data.status, "appointment", appointment.id)

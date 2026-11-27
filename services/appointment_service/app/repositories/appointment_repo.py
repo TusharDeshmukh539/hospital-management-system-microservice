@@ -32,14 +32,14 @@ def create(db: Session, slot: dict, patient: dict, doctor: dict, reason: Optiona
     return appointment
 
 
+# find appointment owned by patient
 def get_for_patient(db: Session, appointment_id: int, patient_id: int) -> Optional[Appointment]:
-    """Only finds the appointment if it belongs to this patient."""
     return db.scalar(select(Appointment).where(
         Appointment.id == appointment_id, Appointment.patient_id == patient_id))
 
 
+# find appointment owned by doctor
 def get_for_doctor(db: Session, appointment_id: int, doctor_id: int) -> Optional[Appointment]:
-    """Only finds the appointment if it belongs to this doctor."""
     return db.scalar(select(Appointment).where(
         Appointment.id == appointment_id, Appointment.doctor_id == doctor_id))
 
@@ -54,9 +54,9 @@ def patient_has_booking_on_date(db: Session, patient_id: int, doctor_id: int, da
     return db.scalar(query) > 0
 
 
+# patient's list, filtered or sorted
 def list_for_patient(db: Session, patient_id: int, when: str, now: datetime, sort_by: str,
                      order: Optional[str], page: int, size: int) -> dict:
-    """`when` is upcoming (still BOOKED and in the future), past (everything else) or all."""
     upcoming = and_(
         Appointment.status == AppointmentStatus.BOOKED.value,
         or_(Appointment.slot_date > now.date(),
@@ -75,8 +75,8 @@ def list_for_doctor_on_date(db: Session, doctor_id: int, day: date, sort_by: str
     return paginate(db, query.order_by(*sort_clauses(DOCTOR_SORTABLE, sort_by, order, "start_time")), page, size)
 
 
+# counts per doctor and status
 def count_by_doctor_and_status(db: Session, from_date: Optional[date], to_date: Optional[date]) -> list:
-    """Rows of (doctor_id, doctor_name, status, count) for appointments whose slot date is in the range."""
     query = select(Appointment.doctor_id, Appointment.doctor_name, Appointment.status, func.count(Appointment.id))
     if from_date:
         query = query.where(Appointment.slot_date >= from_date)

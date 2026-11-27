@@ -21,7 +21,7 @@ def my_consultations(sort_by: Literal["appointment_date", "id"] = "appointment_d
     return consultation_service.list_my_consultations(db, user, sort_by, order, page, size)
 
 
-# keep this one after /me, otherwise "me" would be read as a consultation id
+# keep after /me route
 @router.get("/{consultation_id}", response_model=ConsultationOut,
             summary="View one consultation (its PATIENT or its DOCTOR)")
 def view_consultation(consultation_id: int, db: Session = Depends(get_db),

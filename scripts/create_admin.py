@@ -1,7 +1,5 @@
-"""Create the first ADMIN account (there is no public endpoint for admins).
+# Creating the first ADMIN account (there is no public endpoint for admins).
 
-Run once after the auth migrations:  python -m scripts.create_admin admin@example.com 'Admin123!' "Admin User"
-"""
 import sys
 
 from services.auth_service.app import models  # noqa: F401

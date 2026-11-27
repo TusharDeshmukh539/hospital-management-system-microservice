@@ -40,7 +40,7 @@ def update_my_profile(data: DoctorUpdate, db: Session = Depends(get_db),
     return doctor_service.update_my_profile(db, user, data)
 
 
-# keep this one after /me, otherwise "me" would be read as a doctor id
+# keep after /me route
 @router.get("/{doctor_id}", response_model=DoctorOut, summary="View one doctor")
 def view_doctor(doctor_id: int, db: Session = Depends(get_db), user: CurrentUser = Depends(get_current_user)):
     return doctor_service.view_doctor(db, user, doctor_id)
