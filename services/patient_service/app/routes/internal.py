@@ -1,4 +1,5 @@
-"""Called by the other services only (the gateway does not route /internal)."""
+# internal routes for other services
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,11 @@ router = APIRouter(prefix="/internal/patients", tags=["Internal (service to serv
 @router.post("", response_model=PatientInternalOut, status_code=201)
 def create_patient(data: PatientInternalCreate, db: Session = Depends(get_db)):
     return patient_service.create_patient(db, data)
+
+
+@router.get("/{patient_id}", response_model=PatientInternalOut)
+def patient_by_id(patient_id: int, db: Session = Depends(get_db)):
+    return patient_service.get_patient(db, patient_id)
 
 
 @router.get("/by-user/{user_id}", response_model=PatientInternalOut)

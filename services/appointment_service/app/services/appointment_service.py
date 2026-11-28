@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from services.appointment_service.app.repositories import appointment_repo
 from services.appointment_service.app.schemas.appointment import (
     AppointmentCreate, AppointmentReschedule, AppointmentStatusUpdate)
+from services.appointment_service.app.services.notification_service import notify
 from shared import audit
 from shared.client import call
 from shared.config import settings
@@ -66,6 +67,7 @@ def book_appointment(db: Session, user: CurrentUser, data: AppointmentCreate):
         _release(slot["id"])
         raise
     audit.record(user, "APPOINTMENT_BOOKED", "appointment", appointment.id, f"slot_id={slot['id']}")
+    notify(appointment, "Your appointment has been booked")
     return appointment
 
 
@@ -103,6 +105,7 @@ def reschedule_appointment(db: Session, user: CurrentUser, appointment_id: int, 
     _release(old_slot_id)
     audit.record(user, "APPOINTMENT_RESCHEDULED", "appointment", appointment.id,
                  f"slot {old_slot_id} -> {new_slot['id']}")
+    notify(appointment, "The appointment has been rescheduled")
     return appointment
 
 
@@ -123,6 +126,7 @@ def cancel_appointment(db: Session, user: CurrentUser, appointment_id: int):
     db.commit()
     _release(appointment.slot_id)  # free slot after save
     audit.record(user, "APPOINTMENT_CANCELLED", "appointment", appointment.id)
+    notify(appointment, "The appointment has been cancelled")
     return appointment
 
 
@@ -151,4 +155,5 @@ def update_status(db: Session, user: CurrentUser, appointment_id: int, data: App
     appointment.status = data.status
     db.commit()
     audit.record(user, "APPOINTMENT_" + data.status, "appointment", appointment.id)
+    notify(appointment, f"The appointment status is now {data.status}")
     return appointment

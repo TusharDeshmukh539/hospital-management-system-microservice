@@ -28,6 +28,13 @@ class Settings(BaseSettings):
     CANCELLATION_CUTOFF_HOURS: int = 2
     LOGIN_MAX_ATTEMPTS: int = 5  # max failed logins
     LOGIN_WINDOW_SECONDS: int = 300  # within this window
- 
+
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_STARTTLS: bool = True
+
  
 settings = Settings()

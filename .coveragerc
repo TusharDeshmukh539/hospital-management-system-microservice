@@ -1,0 +1,13 @@
+[run]
+branch = True
+omit =
+    */alembic/*
+    */__init__.py
+    tests/*
+    scripts/build_api_docs.py
+
+[report]
+show_missing = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
